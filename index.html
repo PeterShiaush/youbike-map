@@ -648,18 +648,11 @@
   <div class="layout">
     <!-- 左側側邊欄 -->
     <aside class="sidebar">
-      <div class="panel-box inline-row">
-        <label>定位方式</label>
-        <div class="radio-row">
-          <button id="locLandmarkBtn" class="radio-pill active" type="button">📍 指定地標</button>
-          <button id="locGpsBtn" class="radio-pill" type="button">📡 手機 GPS</button>
-        </div>
-      </div>
-
-      <div class="panel-box inline-row" id="landmarkBox">
-        <label for="landmarkSelect">選擇預設地標</label>
-        <select id="landmarkSelect">
-          <option value="22.9797,120.2220">臺南市私立德光高級中學</option>
+      <div class="panel-box inline-row" id="locationBox">
+        <label for="locationSelect">📍 位置</label>
+        <select id="locationSelect">
+          <option value="gps">📡 目前位置（手機 GPS）</option>
+          <option value="22.9797,120.2220" selected>臺南市私立德光高級中學</option>
           <option value="22.9971,120.2126">臺南火車站</option>
           <option value="22.9249,120.2857">高鐵台南站</option>
         </select>
@@ -979,11 +972,8 @@
       });
     }
 
-    // ====== 6. 定位切換（智慧偵測電腦/手機 + GPS 即時追蹤 watchPosition） ======
-    const locLandmarkBtn = document.getElementById("locLandmarkBtn");
-    const locGpsBtn = document.getElementById("locGpsBtn");
-    const landmarkSelect = document.getElementById("landmarkSelect");
-    const landmarkBox = document.getElementById("landmarkBox");
+    // ====== 6. 單一下拉選單定位切換（整合手機 GPS 與預設地標） ======
+    const locationSelect = document.getElementById("locationSelect");
 
     function stopGpsTracking() {
       if (watchId !== null) {
@@ -993,13 +983,12 @@
       hasFirstGpsFix = false;
     }
 
-    function useLandmark() {
+    function useLandmark(coordStr) {
       stopGpsTracking();
       locMode = "landmark";
-      locLandmarkBtn.classList.add("active");
-      locGpsBtn.classList.remove("active");
-      landmarkBox.style.display = "block";
-      const [lat, lng] = landmarkSelect.value.split(",").map(Number);
+      const val = coordStr || (locationSelect.value !== "gps" ? locationSelect.value : "22.9797,120.2220");
+      locationSelect.value = val;
+      const [lat, lng] = val.split(",").map(Number);
       currentLat = lat;
       currentLng = lng;
       autoFollow = true;
@@ -1010,14 +999,12 @@
     function useGps() {
       stopGpsTracking();
       locMode = "gps";
-      locGpsBtn.classList.add("active");
-      locLandmarkBtn.classList.remove("active");
-      landmarkBox.style.display = "none";
+      locationSelect.value = "gps";
       autoFollow = true;
 
       if (!navigator.geolocation) {
-        alert("此瀏覽器不支援 GPS 定位，已自動退回預設地標。");
-        useLandmark();
+        showToast("此瀏覽器不支援 GPS，已退回德光中學地標");
+        useLandmark("22.9797,120.2220");
         return;
       }
 
@@ -1044,8 +1031,8 @@
           }
         },
         () => {
-          alert("無法取得 GPS 定位（未授權或無訊號），已自動退回德光中學地標。");
-          useLandmark();
+          showToast("無法取得 GPS，已退回德光中學地標");
+          useLandmark("22.9797,120.2220");
         },
         {
           enableHighAccuracy: true,
@@ -1055,9 +1042,13 @@
       );
     }
 
-    locLandmarkBtn.addEventListener("click", useLandmark);
-    locGpsBtn.addEventListener("click", useGps);
-    landmarkSelect.addEventListener("change", useLandmark);
+    locationSelect.addEventListener("change", () => {
+      if (locationSelect.value === "gps") {
+        useGps();
+      } else {
+        useLandmark(locationSelect.value);
+      }
+    });
 
     // 搜尋半徑滑桿
     const radiusRange = document.getElementById("radiusRange");
