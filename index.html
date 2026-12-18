@@ -136,6 +136,13 @@
       background: #fafafa;
     }
 
+    .panel-box.inline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+    }
+
     .panel-box label {
       display: block;
       font-size: 0.85rem;
@@ -144,10 +151,25 @@
       color: var(--text);
     }
 
+    .panel-box.inline-row label {
+      margin-bottom: 0;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .panel-box.inline-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 0.84rem;
+    }
+
     .radio-row {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      flex: 1;
+      gap: 6px;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
 
     .radio-pill {
@@ -155,13 +177,14 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       border: 1px solid #cbd5e1;
       border-radius: 999px;
-      padding: 7px 10px;
-      font-size: 0.82rem;
+      padding: 6px 8px;
+      font-size: 0.8rem;
       font-weight: 600;
       background: #fff;
+      white-space: nowrap;
       cursor: pointer;
     }
 
@@ -625,7 +648,7 @@
   <div class="layout">
     <!-- 左側側邊欄 -->
     <aside class="sidebar">
-      <div class="panel-box">
+      <div class="panel-box inline-row">
         <label>定位方式</label>
         <div class="radio-row">
           <button id="locLandmarkBtn" class="radio-pill active" type="button">📍 指定地標</button>
@@ -633,7 +656,7 @@
         </div>
       </div>
 
-      <div class="panel-box" id="landmarkBox">
+      <div class="panel-box inline-row" id="landmarkBox">
         <label for="landmarkSelect">選擇預設地標</label>
         <select id="landmarkSelect">
           <option value="22.9797,120.2220">臺南市私立德光高級中學</option>
