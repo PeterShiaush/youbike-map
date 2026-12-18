@@ -649,10 +649,12 @@
           tot: parseInt(s.parking_spaces ?? s.tot ?? 0, 10),
           bemp: parseInt(s.empty_spaces ?? s.bemp ?? 0, 10)
         }));
-        noteEl.textContent = "🟢 即時資料（YouBike 2.0 官方 API）";
+        const now = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+        noteEl.textContent = `🟢 即時 API｜最後更新：${now}`;
       } catch (err) {
         allStations = FALLBACK_STATIONS;
-        noteEl.textContent = "🟡 CORS 備援示範資料";
+        const now = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+        noteEl.textContent = `🟡 備援示範資料｜最後更新：${now}`;
       }
       renderStations();
     }
@@ -663,10 +665,13 @@
       radiusCircle.setLatLng([currentLat, currentLng]).setRadius(currentRadius);
       stationsLayer.clearLayers();
 
-      const nearby = allStations.filter((st) => {
-        if (isNaN(st.lat) || isNaN(st.lng)) return false;
-        return calcDistance(currentLat, currentLng, st.lat, st.lng) <= currentRadius;
-      });
+      const nearby = allStations
+        .map((st) => {
+          if (isNaN(st.lat) || isNaN(st.lng)) return null;
+          const dist = Math.round(calcDistance(currentLat, currentLng, st.lat, st.lng));
+          return { ...st, dist };
+        })
+        .filter((st) => st && st.dist <= currentRadius);
 
       document.getElementById("stationCount").textContent =
         `半徑 ${currentRadius}m 內站點數：${nearby.length}`;
@@ -693,7 +698,8 @@
             <strong>${st.sna}</strong><br/>
             🚲 可借車輛：<strong>${st.sbi}</strong> 輛<br/>
             🅿️ 停車空位：<strong>${st.bemp}</strong> 位<br/>
-            📊 總車柱數：${st.tot} 柱
+            📊 總車柱數：${st.tot} 柱<br/>
+            📏 距離目前位置：約 <strong>${st.dist}</strong> 公尺
           </div>
         `;
 
