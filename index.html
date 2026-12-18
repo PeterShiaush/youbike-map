@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>德光中學周邊 YouBike 2.0 即時車位地圖</title>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #0f766e;      /* 主色：深青綠 */
+      --primary-dark: #0d5e58;
+      --accent: #e47bae;       /* 強調色：活力粉 */
+      --mint: #b7dcd0;         /* 輔助色：薄荷綠 */
+      --sky: #b7e0ec;          /* 輔助色：晴空藍 */
+      --sand: #b89373;         /* 輔助色：暖沙棕 */
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --orange: #ea580c;
+      --red: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部標題列與精簡作者名片 */
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+      z-index: 1100;
+    }
+
+    .title-group h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      line-height: 1.3;
+    }
+
+    .author-badge {
+      display: inline-block;
+      margin-top: 4px;
+      background: #e6f4f1;
+      color: var(--primary-dark);
+      border: 1px solid var(--mint);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .qr-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(228, 123, 174, 0.35);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .qr-btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    /* 主版面：側邊欄 + 地圖區 */
+    .layout {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .panel-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fafafa;
+    }
+
+    .panel-box label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .radio-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .radio-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .radio-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    .radius-value {
+      color: var(--primary-dark);
+      font-weight: 800;
+    }
+
+    /* 唯讀學生個人資訊（預設收合） */
+    details.student-card {
+      border: 1px solid var(--mint);
+      border-radius: 12px;
+      background: #f0fdfa;
+      overflow: hidden;
+    }
+
+    details.student-card summary {
+      list-style: none;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.student-card summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.student-card summary::after {
+      content: "▾";
+      font-size: 0.95rem;
+    }
+
+    details.student-card[open] summary::after {
+      content: "▴";
+    }
+
+    .student-info-body {
+      padding: 8px 12px 12px;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      color: var(--text);
+      border-top: 1px dashed var(--mint);
+    }
+
+    /* 地圖右側主區域 */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      background: #ffffff;
+      border: 1px solid var(--mint);
+      color: var(--primary-dark);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    /* 借車 / 還車 雙模式膠囊按鈕 */
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 420px;
+      justify-content: center;
+    }
+
+    .mode-btn {
+      flex: 1;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+    }
+
+    .refresh-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .refresh-btn:hover {
+      opacity: 0.92;
+    }
+
+    .map-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 440px;
+      z-index: 1;
+    }
+
+    /* 回到目前定位按鈕 */
+    .recenter-btn {
+      position: absolute;
+      right: 12px;
+      bottom: 24px;
+      z-index: 1000;
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      cursor: pointer;
+    }
+
+    .recenter-btn:hover {
+      background: #f8fafc;
+    }
+
+    /* 站點膠囊標籤 */
+    .station-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fff;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+      border: 2px solid var(--green);
+      color: var(--text);
+    }
+
+    .station-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 2px 4px;
+    }
+
+    .data-source-note {
+      margin-left: auto;
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    /* QR Code 浮動視窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 22px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 10px;
+      color: var(--primary-dark);
+    }
+
+    #qrcodeBox {
+      display: flex;
+      justify-content: center;
+      margin: 12px auto;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: fit-content;
+    }
+
+    .url-text {
+      font-size: 0.75rem;
+      color: var(--muted);
+      word-break: break-all;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn-download {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-close {
+      background: #e2e8f0;
+      color: var(--text);
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 手機版 RWD */
+    @media (max-width: 768px) {
+      .layout {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .mode-switch {
+        max-width: 100%;
+        width: 100%;
+        order: 3;
+      }
+      .map-wrapper, #map {
+        min-height: 56vh;
+      }
+      .data-source-note {
+        margin-left: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部標題與精簡作者名片 -->
+  <header class="topbar">
+    <div class="title-group">
+      <h1>🚲 德光中學周邊 YouBike 2.0 即時車位地圖</h1>
+      <div class="author-badge">德光中學｜高二1班｜112001｜王小明</div>
+    </div>
+    <button id="openQrBtn" class="qr-btn" type="button">📱 手機掃描</button>
+  </header>
+
+  <div class="layout">
+    <!-- 左側側邊欄 -->
+    <aside class="sidebar">
+      <div class="panel-box">
+        <label>定位方式</label>
+        <div class="radio-row">
+          <button id="locLandmarkBtn" class="radio-pill active" type="button">📍 指定地標</button>
+          <button id="locGpsBtn" class="radio-pill" type="button">📡 手機 GPS</button>
+        </div>
+      </div>
+
+      <div class="panel-box" id="landmarkBox">
+        <label for="landmarkSelect">選擇預設地標</label>
+        <select id="landmarkSelect">
+          <option value="22.9797,120.2220">臺南市私立德光高級中學</option>
+          <option value="22.9971,120.2126">臺南火車站</option>
+          <option value="22.9249,120.2857">高鐵台南站</option>
+        </select>
+      </div>
+
+      <div class="panel-box">
+        <label for="radiusRange">
+          搜尋半徑：<span id="radiusValue" class="radius-value">500m</span>
+        </label>
+        <input id="radiusRange" type="range" min="200" max="1500" step="100" value="500" />
+      </div>
+
+      <!-- 預設收合的唯讀學生個人資訊 -->
+      <details class="student-card">
+        <summary>📋 學生個人資訊</summary>
+        <div class="student-info-body">
+          <div><strong>學校：</strong>德光中學</div>
+          <div><strong>班級：</strong>高二1班</div>
+          <div><strong>學號：</strong>112001</div>
+          <div><strong>姓名：</strong>王小明</div>
+          <div><strong>興趣：</strong>單車騎乘、攝影</div>
+          <div><strong>專長：</strong>資料分析、網頁設計</div>
+        </div>
+      </details>
+    </aside>
+
+    <!-- 地圖主區域 -->
+    <main class="main-area">
+      <div class="status-bar">
+        <div id="stationCount" class="stat-pill">半徑 500m 內站點數：--</div>
+
+        <div class="mode-switch">
+          <button id="modeRentBtn" class="mode-btn active" type="button">🚲 借車（看車輛）</button>
+          <button id="modeReturnBtn" class="mode-btn" type="button">🅿️ 還車（看空位）</button>
+        </div>
+
+        <button id="refreshBtn" class="refresh-btn" type="button">🔄 立即重新整理車況</button>
+      </div>
+
+      <div class="map-wrapper">
+        <div id="map"></div>
+        <button id="recenterBtn" class="recenter-btn" type="button" title="回到目前定位">
+          🎯 回到目前定位
+        </button>
+      </div>
+
+      <div class="legend">
+        <span>🟢 充足（≥ 5）</span>
+        <span>🟠 偏少（1～4）</span>
+        <span>🔴 無車／無位（0）</span>
+        <span id="dataSourceNote" class="data-source-note">資料載入中...</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- QR Code 彈出視窗 -->
+  <div id="qrModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>📱 手機掃描體驗即時地圖</h2>
+      <div id="qrcodeBox"></div>
+      <div id="currentUrlText" class="url-text"></div>
+      <div class="modal-actions">
+        <button id="downloadQrBtn" class="btn-download" type="button">⬇️ 下載 QR Code 圖檔</button>
+        <button id="closeQrBtn" class="btn-close" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 1. 基本參數與狀態 ======
+    const DEFAULT_CENTER = { lat: 22.9797, lng: 120.2220, name: "臺南市私立德光高級中學" };
+    const YOUBIKE_API_URL = "https://apis.youbike.com.tw/json/station-yb2.json";
+
+    // CORS 備援示範資料（德光中學周邊）
+    const FALLBACK_STATIONS = [
+      { sna: "YouBike2.0_德光中學(崇德路)", lat: 22.9796, lng: 120.2215, sbi: 8, tot: 25, bemp: 17 },
+      { sna: "YouBike2.0_崇明國小", lat: 22.9778, lng: 120.2238, sbi: 3, tot: 19, bemp: 16 },
+      { sna: "YouBike2.0_忠孝國中", lat: 22.9818, lng: 120.2210, sbi: 6, tot: 25, bemp: 19 },
+      { sna: "YouBike2.0_臺南監理站", lat: 22.9812, lng: 120.2180, sbi: 3, tot: 20, bemp: 17 },
+      { sna: "YouBike2.0_三角公園", lat: 22.9835, lng: 120.2175, sbi: 0, tot: 20, bemp: 20 },
+      { sna: "YouBike2.0_巴克禮公園", lat: 22.9756, lng: 120.2219, sbi: 14, tot: 27, bemp: 13 },
+      { sna: "YouBike2.0_崇學路崇德路口", lat: 22.9789, lng: 120.2202, sbi: 4, tot: 22, bemp: 18 },
+      { sna: "YouBike2.0_東門路二段", lat: 22.9840, lng: 120.2248, sbi: 5, tot: 28, bemp: 23 }
+    ];
+
+    let allStations = [];
+    let currentLat = DEFAULT_CENTER.lat;
+    let currentLng = DEFAULT_CENTER.lng;
+    let currentRadius = 500;
+    let currentMode = "rent"; // "rent" = 借車（看車輛）, "return" = 還車（看空位）
+    let locMode = "landmark"; // "landmark" or "gps"
+    let watchId = null;
+    let autoFollow = true;
+    let hasFirstGpsFix = false;
+
+    // ====== 2. 初始化地圖 ======
+    const map = L.map("map").setView([currentLat, currentLng], 16);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    let centerMarker = L.marker([currentLat, currentLng]).addTo(map);
+    let radiusCircle = L.circle([currentLat, currentLng], {
+      radius: currentRadius,
+      color: "#0ea5e9",
+      fillColor: "#38bdf8",
+      fillOpacity: 0.14,
+      weight: 2
+    }).addTo(map);
+    let stationsLayer = L.layerGroup().addTo(map);
+
+    // 強制重新計算手機 RWD 寬高並將地圖視角置中
+    function centerMap(lat, lng, zoom = 16) {
+      setTimeout(() => {
+        map.invalidateSize();
+        map.setView([lat, lng], zoom);
+      }, 150);
+    }
+
+    // 使用者手動拖曳地圖時暫停自動跟隨，避免搶畫面
+    map.on("dragstart", () => {
+      autoFollow = false;
+    });
+
+    // Haversine 距離計算（公尺）
+    function calcDistance(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // 依數量決定顏色
+    function getStatusColor(count) {
+      if (count >= 5) return "#16a34a"; // 綠
+      if (count >= 1) return "#ea580c"; // 橘
+      return "#dc2626";                 // 紅
+    }
+
+    // ====== 3. 抓取官方 API 與備援機制 ======
+    async function fetchStations() {
+      const noteEl = document.getElementById("dataSourceNote");
+      try {
+        const res = await fetch(YOUBIKE_API_URL);
+        if (!res.ok) throw new Error("API 回應異常");
+        const data = await res.json();
+        allStations = data.map((s) => ({
+          sna: s.name_tw || s.sna || "未命名站點",
+          lat: parseFloat(s.lat),
+          lng: parseFloat(s.lng),
+          sbi: parseInt(s.available_spaces ?? s.sbi ?? 0, 10),
+          tot: parseInt(s.parking_spaces ?? s.tot ?? 0, 10),
+          bemp: parseInt(s.empty_spaces ?? s.bemp ?? 0, 10)
+        }));
+        noteEl.textContent = "🟢 即時資料（YouBike 2.0 官方 API）";
+      } catch (err) {
+        allStations = FALLBACK_STATIONS;
+        noteEl.textContent = "🟡 CORS 備援示範資料";
+      }
+      renderStations();
+    }
+
+    // ====== 4. 繪製中心點、半徑與站點 ======
+    function renderStations() {
+      centerMarker.setLatLng([currentLat, currentLng]);
+      radiusCircle.setLatLng([currentLat, currentLng]).setRadius(currentRadius);
+      stationsLayer.clearLayers();
+
+      const nearby = allStations.filter((st) => {
+        if (isNaN(st.lat) || isNaN(st.lng)) return false;
+        return calcDistance(currentLat, currentLng, st.lat, st.lng) <= currentRadius;
+      });
+
+      document.getElementById("stationCount").textContent =
+        `半徑 ${currentRadius}m 內站點數：${nearby.length}`;
+
+      nearby.forEach((st) => {
+        const displayNum = currentMode === "rent" ? st.sbi : st.bemp;
+        const color = getStatusColor(displayNum);
+        const iconText = currentMode === "rent" ? "🚲" : "🅿️";
+
+        const markerIcon = L.divIcon({
+          className: "",
+          html: `
+            <div class="station-label" style="border-color:${color};">
+              <span class="station-dot" style="background:${color};"></span>
+              <span>${iconText} ${displayNum}/${st.tot}</span>
+            </div>
+          `,
+          iconSize: [78, 28],
+          iconAnchor: [39, 14]
+        });
+
+        const popupHtml = `
+          <div style="font-size:13px; line-height:1.6;">
+            <strong>${st.sna}</strong><br/>
+            🚲 可借車輛：<strong>${st.sbi}</strong> 輛<br/>
+            🅿️ 停車空位：<strong>${st.bemp}</strong> 位<br/>
+            📊 總車柱數：${st.tot} 柱
+          </div>
+        `;
+
+        L.marker([st.lat, st.lng], { icon: markerIcon })
+          .bindPopup(popupHtml)
+          .addTo(stationsLayer);
+      });
+    }
+
+    // ====== 5. 定位切換（智慧偵測電腦/手機 + GPS 即時追蹤 watchPosition） ======
+    const locLandmarkBtn = document.getElementById("locLandmarkBtn");
+    const locGpsBtn = document.getElementById("locGpsBtn");
+    const landmarkSelect = document.getElementById("landmarkSelect");
+    const landmarkBox = document.getElementById("landmarkBox");
+
+    function stopGpsTracking() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      hasFirstGpsFix = false;
+    }
+
+    function useLandmark() {
+      stopGpsTracking();
+      locMode = "landmark";
+      locLandmarkBtn.classList.add("active");
+      locGpsBtn.classList.remove("active");
+      landmarkBox.style.display = "block";
+      const [lat, lng] = landmarkSelect.value.split(",").map(Number);
+      currentLat = lat;
+      currentLng = lng;
+      autoFollow = true;
+      centerMap(currentLat, currentLng, 16);
+      renderStations();
+    }
+
+    function useGps() {
+      stopGpsTracking();
+      locMode = "gps";
+      locGpsBtn.classList.add("active");
+      locLandmarkBtn.classList.remove("active");
+      landmarkBox.style.display = "none";
+      autoFollow = true;
+
+      if (!navigator.geolocation) {
+        alert("此瀏覽器不支援 GPS 定位，已自動退回預設地標。");
+        useLandmark();
+        return;
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          renderStations();
+
+          if (!hasFirstGpsFix) {
+            hasFirstGpsFix = true;
+            centerMap(currentLat, currentLng, 16);
+          } else if (autoFollow) {
+            map.invalidateSize();
+            map.panTo([currentLat, currentLng]);
+          }
+        },
+        () => {
+          alert("無法取得 GPS 定位（未授權或無訊號），已自動退回德光中學地標。");
+          useLandmark();
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 2000,
+          timeout: 10000
+        }
+      );
+    }
+
+    locLandmarkBtn.addEventListener("click", useLandmark);
+    locGpsBtn.addEventListener("click", useGps);
+    landmarkSelect.addEventListener("change", useLandmark);
+
+    // 搜尋半徑滑桿
+    const radiusRange = document.getElementById("radiusRange");
+    const radiusValue = document.getElementById("radiusValue");
+    radiusRange.addEventListener("input", () => {
+      currentRadius = parseInt(radiusRange.value, 10);
+      radiusValue.textContent = `${currentRadius}m`;
+      renderStations();
+    });
+
+    // 借車 / 還車 模式切換
+    const modeRentBtn = document.getElementById("modeRentBtn");
+    const modeReturnBtn = document.getElementById("modeReturnBtn");
+    modeRentBtn.addEventListener("click", () => {
+      currentMode = "rent";
+      modeRentBtn.classList.add("active");
+      modeReturnBtn.classList.remove("active");
+      renderStations();
+    });
+    modeReturnBtn.addEventListener("click", () => {
+      currentMode = "return";
+      modeReturnBtn.classList.add("active");
+      modeRentBtn.classList.remove("active");
+      renderStations();
+    });
+
+    // 重新整理車況 & 回到目前定位（恢復自動跟隨）
+    document.getElementById("refreshBtn").addEventListener("click", fetchStations);
+    document.getElementById("recenterBtn").addEventListener("click", () => {
+      autoFollow = true;
+      centerMap(currentLat, currentLng, 16);
+    });
+
+    // ====== 6. QR Code 彈出視窗與 PNG 下載 ======
+    const qrModal = document.getElementById("qrModal");
+    const qrcodeBox = document.getElementById("qrcodeBox");
+    const currentUrlText = document.getElementById("currentUrlText");
+
+    document.getElementById("openQrBtn").addEventListener("click", () => {
+      const url = window.location.href;
+      currentUrlText.textContent = url;
+      qrcodeBox.innerHTML = "";
+      new QRCode(qrcodeBox, { text: url, width: 180, height: 180 });
+      qrModal.classList.add("open");
+    });
+
+    document.getElementById("closeQrBtn").addEventListener("click", () => {
+      qrModal.classList.remove("open");
+    });
+
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      const canvas = qrcodeBox.querySelector("canvas");
+      const img = qrcodeBox.querySelector("img");
+      const dataUrl = canvas ? canvas.toDataURL("image/png") : img?.src;
+      if (!dataUrl) return;
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = "youbike-map-qrcode.png";
+      a.click();
+    });
+
+    // ====== 7. 啟動流程（手機自動嘗試 GPS 即時追蹤、電腦預設德光中學） ======
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    fetchStations();
+    if (isMobile) {
+      useGps();
+    } else {
+      centerMap(currentLat, currentLng, 16);
+    }
+  </script>
+</body>
+</html>
