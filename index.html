@@ -422,26 +422,54 @@
       opacity: 1;
     }
 
-    /* GPS 藍點與動態方向光錐 */
+    /* GPS 藍點、擴散脈衝光環與動態方向光錐 */
     .user-heading-wrapper {
       position: relative;
-      width: 64px;
-      height: 64px;
+      width: 84px;
+      height: 84px;
       display: flex;
       align-items: center;
       justify-content: center;
+      pointer-events: none;
+    }
+
+    .user-pulse-ring {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.38);
+      border: 2px solid rgba(37, 99, 235, 0.75);
+      animation: userPulse 1.8s ease-out infinite;
+      z-index: 1;
+    }
+
+    .user-pulse-ring.delay {
+      animation-delay: 0.9s;
+    }
+
+    @keyframes userPulse {
+      0% {
+        transform: scale(0.9);
+        opacity: 0.95;
+      }
+      100% {
+        transform: scale(3.1);
+        opacity: 0;
+      }
     }
 
     .heading-cone {
       position: absolute;
       top: 0;
       left: 0;
-      width: 64px;
-      height: 64px;
+      width: 84px;
+      height: 84px;
       transform-origin: center center;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.2s ease;
+      z-index: 2;
     }
 
     .heading-cone.visible {
@@ -456,21 +484,21 @@
       transform: translateX(-50%);
       width: 0;
       height: 0;
-      border-left: 18px solid transparent;
-      border-right: 18px solid transparent;
-      border-bottom: 30px solid rgba(37, 99, 235, 0.30);
-      filter: blur(0.5px);
+      border-left: 22px solid transparent;
+      border-right: 22px solid transparent;
+      border-bottom: 40px solid rgba(37, 99, 235, 0.48);
+      filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.35));
     }
 
     .user-blue-dot {
       position: relative;
-      width: 16px;
-      height: 16px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
-      background: #2563eb;
-      border: 3px solid #ffffff;
-      box-shadow: 0 0 8px rgba(37, 99, 235, 0.65);
-      z-index: 2;
+      background: #1d4ed8;
+      border: 3.5px solid #ffffff;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.55), 0 3px 10px rgba(0, 0, 0, 0.4);
+      z-index: 3;
     }
 
     /* 回到目前定位按鈕 */
@@ -768,20 +796,22 @@
       attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
 
-    // 建立自訂藍點 + 動態方向光錐 Marker
+    // 建立自訂高對比藍點 + 雙層脈衝光環 + 動態方向光錐 Marker
     const userLocationIcon = L.divIcon({
       className: "",
       html: `
         <div class="user-heading-wrapper">
+          <div class="user-pulse-ring"></div>
+          <div class="user-pulse-ring delay"></div>
           <div id="headingCone" class="heading-cone"></div>
           <div class="user-blue-dot"></div>
         </div>
       `,
-      iconSize: [64, 64],
-      iconAnchor: [32, 32]
+      iconSize: [84, 84],
+      iconAnchor: [42, 42]
     });
 
-    let centerMarker = L.marker([currentLat, currentLng], { icon: userLocationIcon, zIndexOffset: 500 }).addTo(map);
+    let centerMarker = L.marker([currentLat, currentLng], { icon: userLocationIcon, zIndexOffset: 1000 }).addTo(map);
     let radiusCircle = L.circle([currentLat, currentLng], {
       radius: currentRadius,
       color: "#0ea5e9",
