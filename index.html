@@ -425,8 +425,8 @@
     /* GPS 藍點、擴散脈衝光環與動態方向光錐 */
     .user-heading-wrapper {
       position: relative;
-      width: 84px;
-      height: 84px;
+      width: 116px;
+      height: 116px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -463,8 +463,8 @@
       position: absolute;
       top: 0;
       left: 0;
-      width: 84px;
-      height: 84px;
+      width: 116px;
+      height: 116px;
       transform-origin: center center;
       pointer-events: none;
       opacity: 0;
@@ -479,15 +479,18 @@
     .heading-cone::before {
       content: "";
       position: absolute;
-      top: 2px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 0;
-      height: 0;
-      border-left: 22px solid transparent;
-      border-right: 22px solid transparent;
-      border-bottom: 40px solid rgba(37, 99, 235, 0.48);
-      filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.35));
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(
+        from -32deg at 50% 50%,
+        rgba(29, 78, 216, 0.68) 0deg,
+        rgba(59, 130, 246, 0.58) 32deg,
+        rgba(29, 78, 216, 0.68) 64deg,
+        transparent 64deg
+      );
+      -webkit-mask-image: radial-gradient(circle at center, transparent 0 11px, #000 13px, rgba(0, 0, 0, 0.9) 38px, transparent 58px);
+      mask-image: radial-gradient(circle at center, transparent 0 11px, #000 13px, rgba(0, 0, 0, 0.9) 38px, transparent 58px);
+      filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.45));
     }
 
     .user-blue-dot {
@@ -807,8 +810,8 @@
           <div class="user-blue-dot"></div>
         </div>
       `,
-      iconSize: [84, 84],
-      iconAnchor: [42, 42]
+      iconSize: [116, 116],
+      iconAnchor: [58, 58]
     });
 
     let centerMarker = L.marker([currentLat, currentLng], { icon: userLocationIcon, zIndexOffset: 1000 }).addTo(map);
