@@ -422,11 +422,11 @@
       opacity: 1;
     }
 
-    /* GPS 藍點、擴散脈衝光環與動態方向光錐 */
+    /* GPS 藍點、擴散脈衝光環與動態方向光錐（已縮小至 5/8 比例） */
     .user-heading-wrapper {
       position: relative;
-      width: 116px;
-      height: 116px;
+      width: 72px;
+      height: 72px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -435,11 +435,11 @@
 
     .user-pulse-ring {
       position: absolute;
-      width: 24px;
-      height: 24px;
+      width: 15px;
+      height: 15px;
       border-radius: 50%;
       background: rgba(37, 99, 235, 0.38);
-      border: 2px solid rgba(37, 99, 235, 0.75);
+      border: 1.5px solid rgba(37, 99, 235, 0.75);
       animation: userPulse 1.8s ease-out infinite;
       z-index: 1;
     }
@@ -463,8 +463,8 @@
       position: absolute;
       top: 0;
       left: 0;
-      width: 116px;
-      height: 116px;
+      width: 72px;
+      height: 72px;
       transform-origin: center center;
       pointer-events: none;
       opacity: 0;
@@ -488,19 +488,19 @@
         rgba(29, 78, 216, 0.68) 64deg,
         transparent 64deg
       );
-      -webkit-mask-image: radial-gradient(circle at center, transparent 0 11px, #000 13px, rgba(0, 0, 0, 0.9) 38px, transparent 58px);
-      mask-image: radial-gradient(circle at center, transparent 0 11px, #000 13px, rgba(0, 0, 0, 0.9) 38px, transparent 58px);
-      filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.45));
+      -webkit-mask-image: radial-gradient(circle at center, transparent 0 7px, #000 8px, rgba(0, 0, 0, 0.9) 24px, transparent 36px);
+      mask-image: radial-gradient(circle at center, transparent 0 7px, #000 8px, rgba(0, 0, 0, 0.9) 24px, transparent 36px);
+      filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.45));
     }
 
     .user-blue-dot {
       position: relative;
-      width: 20px;
-      height: 20px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       background: #1d4ed8;
-      border: 3.5px solid #ffffff;
-      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.55), 0 3px 10px rgba(0, 0, 0, 0.4);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1.5px rgba(29, 78, 216, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
       z-index: 3;
     }
 
@@ -810,8 +810,8 @@
           <div class="user-blue-dot"></div>
         </div>
       `,
-      iconSize: [116, 116],
-      iconAnchor: [58, 58]
+      iconSize: [72, 72],
+      iconAnchor: [36, 36]
     });
 
     let centerMarker = L.marker([currentLat, currentLng], { icon: userLocationIcon, zIndexOffset: 1000 }).addTo(map);
